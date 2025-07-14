@@ -1,0 +1,14 @@
+torch
+transformers
+numpy
+psutil
+wikipedia-api
+arxiv
+PyPDF2
+dowhy
+beautifulsoup4
+matplotlib
+pandas
+faiss-cpu
+pytesseract
+PyMuPDF
