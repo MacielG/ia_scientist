@@ -12,3 +12,9 @@ pandas
 faiss-cpu
 pytesseract
 PyMuPDF
+networkx
+joblib
+scikit-learn
+umap-learn
+requests
+Pillow
