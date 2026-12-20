@@ -1079,39 +1079,128 @@ class ScientificMemory:
             logging.info(f"Adicionado fato verificável: {fact[:60]}...")
     
     def visualize_knowledge_graph(self, top_concepts=15):
-        """Visualiza o grafo de conhecimento"""
+        """Visualiza o grafo de conhecimento como hierarquia de conceitos.
+
+        A estrutura desenhada vem SOMENTE dos dados que a memória guarda:
+        - ARESTAS DE RELAÇÃO: dois conceitos se ligam quando foram
+          extraídos do MESMO fato armazenado (co-ocorrência real na
+          base; a espessura cresce com o número de fatos em comum).
+        - HIERARQUIA: os fatos fundacionais (fonte
+          "conhecimento_fundamental") viram as raízes — o nome da área
+          é a primeira palavra do fato. Cada conceito entra na área do
+          fato fundacional em que aparece; conceito que só aparece em
+          fatos novos entra na área com a qual mais compartilha fatos;
+          quem não compartilha com nenhuma fica no grupo "outros
+          conceitos", sem relação inventada.
+        """
         if not self.knowledge_graph:
             print("⚠️ Grafo de conhecimento vazio")
             return
-            
+
         try:
-            # Criar grafo
+            import itertools
+
+            # texto -> conceitos extraídos dele (inversão do knowledge_graph)
+            texto_conceitos = {}
+            for conceito, textos in self.knowledge_graph.items():
+                for t in textos:
+                    texto_conceitos.setdefault(t, []).append(conceito)
+
+            # raízes: fatos fundacionais; nome da área = 1ª palavra do fato
+            raizes = {}
+            for item in self.memory:
+                if item.get("source") == "conhecimento_fundamental":
+                    rotulo = item["text"].split()[0].strip(".,").capitalize()
+                    raizes[rotulo] = set(texto_conceitos.get(item["text"], []))
+
+            def area_do(conceito):
+                for rotulo, conceitos in raizes.items():
+                    if conceito in conceitos:
+                        return rotulo
+                textos = set(self.knowledge_graph.get(conceito, []))
+                melhor, melhor_score = "Outros conceitos", 0
+                for rotulo, conceitos in raizes.items():
+                    score = sum(1 for t in textos
+                                if set(texto_conceitos.get(t, [])) & conceitos)
+                    if score > melhor_score:
+                        melhor, melhor_score = rotulo, score
+                return melhor
+
+            # arestas de relação por co-ocorrência no mesmo fato
+            pesos = {}
+            for t, conceitos in texto_conceitos.items():
+                for a, b in itertools.combinations(sorted(set(conceitos)), 2):
+                    pesos[(a, b)] = pesos.get((a, b), 0) + 1
+
+            # conceitos principais por grau (nº de relações ponderado)
+            grau = {}
+            for (a, b), w in pesos.items():
+                grau[a] = grau.get(a, 0) + w
+                grau[b] = grau.get(b, 0) + w
+            nomes_raiz = {r.lower() for r in raizes}
+            # a espinha da hierarquia entra inteira: todos os conceitos dos
+            # fatos fundacionais; o restante da cota vai pros mais ligados
+            da_base = set()
+            for conceitos in raizes.values():
+                da_base |= conceitos
+            da_base = {c for c in da_base if c.lower() not in nomes_raiz}
+            resto = [c for c in sorted(grau, key=grau.get, reverse=True)
+                     if c not in da_base and c.lower() not in nomes_raiz]
+            principais = sorted(da_base) + resto
+            principais = principais[:max(top_concepts, len(da_base))]
+            principais.sort(key=lambda c: (area_do(c), -grau.get(c, 0)))
+
             G = nx.Graph()
-            
-            # Adicionar nós e arestas
-            for concept, related in self.knowledge_graph.items():
-                G.add_node(concept)
-                for rel in related[:3]:  # Limitar conexões para cada nó
-                    if rel in self.knowledge_graph:
-                        G.add_edge(concept, rel)
-            
-            # Selecionar os principais conceitos
-            degrees = dict(G.degree())
-            top_nodes = sorted(degrees, key=degrees.get, reverse=True)[:top_concepts]
-            subgraph = G.subgraph(top_nodes)
-            
-            # Plotar
-            plt.figure(figsize=(12, 8))
-            pos = nx.spring_layout(subgraph, k=0.5)
-            nx.draw(subgraph, pos, with_labels=True, node_size=2000, 
-                    node_color="skyblue", font_size=10, font_weight="bold")
-            plt.title("Grafo de Conhecimento Científico")
-            
+            for rotulo in raizes:
+                G.add_node(rotulo, subset=0, tipo="raiz")
+            for c in principais:
+                G.add_node(c, subset=1, tipo="conceito")
+            for c in principais:
+                area = area_do(c)
+                if area in G:
+                    G.add_edge(area, c, tipo="hierarquia", weight=1)
+            for (a, b), w in pesos.items():
+                if a in G and b in G:
+                    G.add_edge(a, b, tipo="relacao", weight=w)
+
+            if G.number_of_nodes() == 0:
+                print("⚠️ Grafo de conhecimento vazio")
+                return
+
+            pos = nx.multipartite_layout(G, subset_key="subset", align="horizontal")
+            # multipartite põe o subset 0 embaixo; a árvore se lê com a
+            # raiz no topo -> inverte o eixo y
+            pos = {n: (x, -y) for n, (x, y) in pos.items()}
+
+            paleta = ["#4C78A8", "#F58518", "#54A24B", "#B279A2", "#E45756"]
+            cores_area = {}
+            for i, rotulo in enumerate(list(raizes) + ["Outros conceitos"]):
+                cores_area[rotulo] = paleta[i % len(paleta)]
+            node_colors, node_sizes = [], []
+            for n in G.nodes:
+                if G.nodes[n].get("tipo") == "raiz":
+                    node_colors.append(cores_area[n])
+                    node_sizes.append(2800)
+                else:
+                    node_colors.append(cores_area[area_do(n)])
+                    node_sizes.append(1500)
+
+            plt.figure(figsize=(14, 9))
+            arestas_h = [(u, v) for u, v, d in G.edges(data=True) if d.get("tipo") == "hierarquia"]
+            arestas_r = [(u, v) for u, v, d in G.edges(data=True) if d.get("tipo") == "relacao"]
+            nx.draw_networkx_edges(G, pos, edgelist=arestas_h, edge_color="#BBBBBB", width=1.0, style="dashed")
+            larguras = [float(G[u][v].get("weight", 1)) for u, v in arestas_r]
+            nx.draw_networkx_edges(G, pos, edgelist=arestas_r, edge_color="#666666", width=larguras, alpha=0.85)
+            nx.draw_networkx_nodes(G, pos, node_color=node_colors, node_size=node_sizes)
+            nx.draw_networkx_labels(G, pos, font_size=9.5, font_weight="bold")
+            plt.title("Grafo de Conhecimento Científico — áreas, conceitos e relações")
+            plt.tight_layout()
+
             # Salvar imagem
             graph_path = os.path.join(LOG_DIR, "knowledge_graph.png")
             plt.savefig(graph_path)
             plt.close()
-            
+
             print(f"📊 Grafo de conhecimento salvo em {graph_path}")
             logging.info(f"Grafo de conhecimento salvo em {graph_path}")
             return graph_path
