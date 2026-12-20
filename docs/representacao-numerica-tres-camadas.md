@@ -23,3 +23,15 @@ Representa identidade estável + uso observado nesta base. Não representa signi
 
 ## Prints (frente 5)
 Regenerados da execução sobre a base profunda: grafo taxonômico agrupado por ramo (área → subárea → conceito + co-ocorrência ≥ 2) e mapa de eixos (posição = SVD, cor = área) — publicados na página do projeto no portfólio.
+
+## Taxonomia aberta (requisito de Guilherme, 20/12/2026 ~20:41)
+
+**O medo dele, nas palavras dele:** "espero que não tenha caído no meio de tipificar cada classe — aí só calcula dentro de classes conhecidas, sem aprender conceito novo." Diagnóstico confirmado no código: as camadas 1–2 **são** independentes da taxonomia (conceito novo ganha vetor e geometria sem classe), mas a taxonomia em si **não crescia** — conceito de área nova caía em "Outros conceitos" sem mecanismo de promoção. Buraco fechado assim:
+
+1. **Conceito novo entra SEMPRE computável** — fato com área `None` não bloqueia nada: o conceito ganha vetor, coordenadas e vizinhos, classificado ou não; sem classe, fica no grupo declarado "Outros conceitos".
+2. **Auditoria periódica** (`auditoria_taxonomia`): examina "Outros" e os alertas abertos. Aglomerado residual com coerência interna (vizinhos mútuos nos eixos + fatos compartilhados) gera **PROPOSTA** de nova subárea/área, registrada com evidência — e **aprovação humana (do Guilherme) é obrigatória antes de virar classe; o sistema nunca cria classe sozinho**.
+3. **Alertas alimentam a mesma fila:** par de áreas com ≥3 alertas abertos vira proposta de revisão taxonômica.
+
+**Como a taxonomia cresce sem deixar de ser âncora:** ela só cresce por proposta evidenciada + aprovação; enquanto não aprovada, a matemática continua livre (camadas 1–2) e a âncora continua sendo a taxonomia vigente — crescimento é deliberado, não emergente automático.
+
+**Estado medido (20/12/2026):** base atual com **0 de 165 conceitos em "Outros"** (o corpus é todo fundacional) e **7 propostas de revisão taxonômica aguardando o Guilherme** (alertas recorrentes: Física×Biologia 7+3, Matemática×Física 5+3, Matemática×Química 4, Química×Biologia 3, Química×Física 3, Física×Matemática 3 — pares direcionados). **Prova do mecanismo:** num cenário com 4 fatos de uma área nova (astronomia) entrando sem classe, os 13 conceitos novos ficaram computáveis em "Outros" e a auditoria propôs 4 aglomerados candidatos (fragmentados — a fusão deles numa área só é exatamente o passo humano de aprovação), com **0 classes criadas automaticamente**.

@@ -61,9 +61,14 @@ class Representacao:
         self.conceitos = sorted({c for cs in self.por_fato for c in cs})
         self.idx = {c: i for i, c in enumerate(self.conceitos)}
         # taxonomia com profundidade: area -> subarea -> conceito (fato fundacional ancora)
+        # TAXONOMIA ABERTA (requisito de Guilherme, 20/12/2026): fato com area None
+        # NAO bloqueia o conceito - ele entra computavel (camadas 1-2) e cai no
+        # grupo declarado 'Outros conceitos' ate uma PROPOSTA aprovada o classificar.
         self.caminho = {}
         for (t, area, sub), cs in zip(fatos, self.por_fato):
-            for c in cs: self.caminho.setdefault(c, (area, sub))
+            for c in cs:
+                if area is not None: self.caminho.setdefault(c, (area, sub))
+        for c in self.conceitos: self.caminho.setdefault(c, ('Outros conceitos', 'Sem subarea'))
         # relacoes tipadas com evidencia (fato-fonte)
         self.relacoes = []
         for (t, _, _), in [(f, ) for f in fatos]:
@@ -124,3 +129,45 @@ def estabilidade_split_half(fatos):
         sa = {x for x, _ in a.vizinhos(c, 3)}; sb = {x for x, _ in b.vizinhos(c, 3)}
         vals.append(len(sa & sb) / len(sa | sb) if sa | sb else 0.0)
     return {'conceitos_comuns': len(comuns), 'jaccard_medio_vizinhos': round(float(np.mean(vals)), 3) if vals else 0.0}
+
+
+def auditoria_taxonomia(rep, limiar_vizinhos=2):
+    """Auditoria da taxonomia aberta: examina o grupo 'Outros conceitos' e os
+    alertas abertos e devolve PROPOSTAS de nova classe - nunca cria classe.
+    Toda proposta nasce com status 'aguardando aprovacao humana (Guilherme)'
+    e so vira classe se ele aprovar e um fato fundacional a ancorar.
+    Coerencia de um aglomerado residual = pares de conceitos de 'Outros' que
+    sao vizinhos mutuos nos eixos E compartilham fato."""
+    outros = [c for c in rep.conceitos if rep.caminho[c][0] == 'Outros conceitos']
+    propostas = []
+    # aglomerados em Outros: componentes ligados por vizinhanca mutua + fato comum
+    ligados = {c: set() for c in outros}
+    for c in outros:
+        for nb, _ in rep.vizinhos(c, 3):
+            if nb in ligados and c in {x for x, _ in rep.vizinhos(nb, 3)}:
+                fatos_c = {i for i, cs in enumerate(rep.por_fato) if c in cs}
+                fatos_n = {i for i, cs in enumerate(rep.por_fato) if nb in cs}
+                if fatos_c & fatos_n: ligados[c].add(nb); ligados[nb].add(c)
+    vistos = set()
+    for c in outros:
+        if c in vistos or not ligados[c]: continue
+        comp = set()
+        fila = [c]
+        while fila:
+            x = fila.pop()
+            if x not in comp: comp.add(x); fila += list(ligados[x])
+        vistos |= comp
+        if len(comp) >= limiar_vizinhos:
+            fatos_comp = sorted({rep.fatos[i][0] for i, cs in enumerate(rep.por_fato) if comp & set(cs)})
+            propostas.append({'tipo_proposta': 'nova area/subarea (aglomerado residual coerente)',
+                                'conceitos': sorted(comp), 'evidencia_fatos': fatos_comp,
+                                'status': 'aguardando aprovacao humana (Guilherme) - NAO criada'})
+    # alertas recorrentes no mesmo par de areas = candidato a revisao taxonomica
+    from collections import Counter
+    pares = Counter((a['area'], a['area_vizinho']) for a in rep.alertas() if a['destino'].startswith('alerta aberto'))
+    for (a1, a2), n in pares.items():
+        if n >= 3:
+            propostas.append({'tipo_proposta': 'revisao taxonomica (alertas recorrentes entre areas)',
+                              'conceitos': [], 'evidencia_fatos': [f'{n} alertas abertos entre {a1} e {a2}'],
+                              'status': 'aguardando aprovacao humana (Guilherme) - NAO criada'})
+    return {'conceitos_em_outros': len(outros), 'propostas': propostas}
