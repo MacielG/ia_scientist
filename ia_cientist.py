@@ -21,6 +21,7 @@ import matplotlib.pyplot as plt
 import pandas as pd
 from dowhy import CausalModel
 import json
+import hashlib
 from joblib import dump, load
 import faiss
 from sklearn.metrics.pairwise import cosine_similarity
@@ -776,7 +777,7 @@ class ScientificMemory:
         elif embedding.ndim > 2:
             embedding = embedding.squeeze(0)
             
-        item_id = hash(text[:50])  # ID para rastreamento
+        item_id = hashlib.md5(text.encode('utf-8')).hexdigest()  # ID estável: hash do texto completo (o hash() nativo muda a cada processo e text[:50] fazia textos com o mesmo início colidirem)
         
         memory_item = {
             "text": text,
