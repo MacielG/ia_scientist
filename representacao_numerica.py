@@ -131,6 +131,16 @@ def estabilidade_split_half(fatos):
     return {'conceitos_comuns': len(comuns), 'jaccard_medio_vizinhos': round(float(np.mean(vals)), 3) if vals else 0.0}
 
 
+# PONTES INTERDISCIPLINARES MONITORADAS - decisao de Guilherme (20/12/2026):
+# as 7 propostas de revisao foram DECIDIDAS como pontes monitoradas, NAO como
+# classes. Nenhuma subarea-ponte e criada. GATILHO DE REAUDITORIA: quando o
+# corpus crescer (nova expansao de fatos), a auditoria roda de novo sobre as
+# pontes e reporta se alguma virou candidata real a classe. Fundamentacao:
+# estabilidade fina medida de 0,052 - tipificar agora seria jaula sobre ruido.
+PONTES_MONITORADAS = {frozenset(('Fisica', 'Biologia')), frozenset(('Matematica', 'Fisica')),
+                      frozenset(('Matematica', 'Quimica')), frozenset(('Quimica', 'Biologia')),
+                      frozenset(('Quimica', 'Fisica'))}
+
 def auditoria_taxonomia(rep, limiar_vizinhos=2):
     """Auditoria da taxonomia aberta: examina o grupo 'Outros conceitos' e os
     alertas abertos e devolve PROPOSTAS de nova classe - nunca cria classe.
@@ -167,7 +177,9 @@ def auditoria_taxonomia(rep, limiar_vizinhos=2):
     pares = Counter((a['area'], a['area_vizinho']) for a in rep.alertas() if a['destino'].startswith('alerta aberto'))
     for (a1, a2), n in pares.items():
         if n >= 3:
+            ponte = frozenset((a1, a2)) in PONTES_MONITORADAS
             propostas.append({'tipo_proposta': 'revisao taxonomica (alertas recorrentes entre areas)',
                               'conceitos': [], 'evidencia_fatos': [f'{n} alertas abertos entre {a1} e {a2}'],
-                              'status': 'aguardando aprovacao humana (Guilherme) - NAO criada'})
+                              'status': ('DECIDIDA: ponte interdisciplinar monitorada (Guilherme, 20/12/2026) - nao vira classe; reauditar quando o corpus crescer'
+                                         if ponte else 'aguardando aprovacao humana (Guilherme) - NAO criada')})
     return {'conceitos_em_outros': len(outros), 'propostas': propostas}

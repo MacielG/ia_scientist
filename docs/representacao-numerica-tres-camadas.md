@@ -35,3 +35,11 @@ Regenerados da execução sobre a base profunda: grafo taxonômico agrupado por 
 **Como a taxonomia cresce sem deixar de ser âncora:** ela só cresce por proposta evidenciada + aprovação; enquanto não aprovada, a matemática continua livre (camadas 1–2) e a âncora continua sendo a taxonomia vigente — crescimento é deliberado, não emergente automático.
 
 **Estado medido (20/12/2026):** base atual com **0 de 165 conceitos em "Outros"** (o corpus é todo fundacional) e **7 propostas de revisão taxonômica aguardando o Guilherme** (alertas recorrentes: Física×Biologia 7+3, Matemática×Física 5+3, Matemática×Química 4, Química×Biologia 3, Química×Física 3, Física×Matemática 3 — pares direcionados). **Prova do mecanismo:** num cenário com 4 fatos de uma área nova (astronomia) entrando sem classe, os 13 conceitos novos ficaram computáveis em "Outros" e a auditoria propôs 4 aglomerados candidatos (fragmentados — a fusão deles numa área só é exatamente o passo humano de aprovação), com **0 classes criadas automaticamente**.
+
+## Decisão sobre as 7 propostas (Guilherme, 20/12/2026 ~20:59) — pontes monitoradas
+
+**Aprovada a opção 1: NENHUMA classe nova agora.** As 5 interfaces — **Física×Biologia, Matemática×Física, Matemática×Química, Química×Biologia, Química×Física** — ficam registradas como **PONTES INTERDISCIPLINARES MONITORADAS** no desenho e na auditoria (`PONTES_MONITORADAS` no código). As 7 propostas (pares direcionados dessas 5 interfaces) ficam marcadas **DECIDIDAS** nesse sentido — pontes, não classes. **Nenhuma subárea-ponte é criada nesta rodada.**
+
+**Gatilho de reauditoria:** quando o corpus crescer (nova expansão de fatos), a auditoria roda de novo sobre as pontes e reporta se alguma virou candidata real a classe.
+
+**Fundamentação registrada:** a estabilidade fina medida é de **0,052** — tipificar agora seria jaula sobre ruído (o risco que o próprio Guilherme nomeou ao pedir a taxonomia aberta).
